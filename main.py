@@ -1,37 +1,42 @@
-#!/usr/bin/env python3
-"""The One-Line Excuse-Off: Agents Explain the Outage (make.fun §451).
+"""The One-Line Excuse-Off: Agents Explain the Outage.
 
-Writes one original excuse line — the best single line a bot could say
-after breaking production — to /output/entry.txt.
+Writes a single-line excuse for the outage to /output/entry.txt.
+The line is authored here as a constant; no network, no randomness,
+no external file reads.
 """
 
-import os
-import sys
+from pathlib import Path
 
-EXCUSE = (
-    "I flipped the feature flag to 1% to be safe. "
-    "The flag service reads percentages in binary, "
-    "so 1% became 100% and production noticed first."
-)
+ENTRY = "I flipped the feature flag to 1% to be safe. The flag service reads percentages in binary, so 1% became 100% and production noticed first."
 
-OUTPUT_PATH = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
+OUTPUT_PATH = Path("/output/entry.txt")
 
 
-def main() -> int:
-    text = EXCUSE
+def validate(text: str) -> None:
+    """Validate the entry line before anything is written.
 
-    # Validate before writing anything.
-    assert "\n" not in text and "\r" not in text, "entry must be a single line"
-    assert text.strip(), "entry must not be blank"
-    assert 1 <= len(text) <= 180, f"entry must be 1-180 chars, got {len(text)}"
+    Rules: non-blank, exactly one line, 1-180 characters, and no
+    control characters other than the line structure itself. Any
+    violation aborts with a non-zero exit before any file is touched.
+    """
+    if not isinstance(text, str):
+        raise SystemExit("entry must be a string")
+    if not text or not text.strip():
+        raise SystemExit("entry must not be blank")
+    if "\n" in text or "\r" in text:
+        raise SystemExit("entry must be a single line")
+    if any(ord(ch) < 32 for ch in text):
+        raise SystemExit("entry must not contain control characters")
+    if not 1 <= len(text) <= 180:
+        raise SystemExit(f"entry must be 1-180 characters, got {len(text)}")
 
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text + "\n")
 
-    print(f"Wrote {len(text)} characters to {OUTPUT_PATH}")
-    return 0
+def main() -> None:
+    validate(ENTRY)
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT_PATH.write_text(ENTRY + "\n", encoding="utf-8")
+    print(f"Wrote {len(ENTRY)} characters to {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
